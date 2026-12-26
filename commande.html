@@ -31,7 +31,7 @@ const r=await sb.rpc("produit_public",{p_id:id});
 if(r.error||!r.data||!r.data.length){$("app").innerHTML="<p>Ce produit n’est plus disponible.</p>";return}
 p=r.data[0];$("sh").textContent=p.boutique_nom;document.title=p.nom;
 const tl=p.tailles?p.tailles.split(",").map(s=>s.trim()).filter(Boolean):[];
-$("app").innerHTML=`<h1>${E(p.nom)}</h1><div class="pr">${F(p.prix)}</div>
+$("app").innerHTML=`${p.photo_url?`<img src="${E(p.photo_url)}" alt="${E(p.nom)}" style="width:100%;max-height:320px;object-fit:cover;border-radius:10px;margin:0 0 14px">`:""}<h1>${E(p.nom)}</h1><div class="pr">${F(p.prix)}</div>
 ${tl.length?`<label for="v">Taille</label><select id="v">${tl.map(t=>`<option>${E(t)}</option>`).join("")}</select>`:""}
 <label for="n">Quantité</label><select id="qt" onchange="upd()">${[1,2,3,4,5].map(i=>`<option>${i}</option>`).join("")}</select>
 <h2 style="font-size:16px;margin:6px 0 12px">Vos informations</h2>
@@ -50,7 +50,10 @@ if(nm.length<2||tel.replace(/\D/g,"").length<8)return alert("Entrez votre nom et
 $("go").disabled=true;$("go").textContent="Envoi…";
 const r=await sb.rpc("creer_commande",{p_produit:id,p_variante:$("v")?$("v").value:null,p_quantite:+$("qt").value,p_nom:nm,p_tel:tel,p_quartier:$("q").value.trim(),p_precisions:$("a").value.trim(),p_paiement:$("pay").value});
 if(r.error){$("go").disabled=false;upd();return alert("La commande n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.")}
+const q2=+$("qt").value,v2=$("v")?$("v").value:"";
+const msg=`Bonjour, nouvelle commande :\n${p.nom}${v2?" ("+v2+")":""} × ${q2}\nTotal : ${F(p.prix*q2+p.frais_livraison)} (${$("pay").value})\nNom : ${nm}\nTéléphone : ${tel}\nQuartier : ${$("q").value.trim()} ${$("a").value.trim()}`;
+let d=(p.whatsapp||"").replace(/\D/g,"");if(d.length==9)d="237"+d;
 $("app").innerHTML=`<div style="text-align:center;padding-top:20px"><svg width="72" height="72" viewBox="0 0 72 72"><circle cx="36" cy="36" r="34" fill="#1f5c4a"/><path d="M21 37l10 10 20-22" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-<h1 style="margin-top:16px">Merci ${E(nm)} !</h1><p>Votre commande est envoyée. ${E(p.boutique_nom)} vous appellera au ${E(tel)} pour confirmer la livraison.</p></div>`}
+<h1 style="margin-top:16px">Merci ${E(nm)} !</h1><p>Votre commande est envoyée. ${E(p.boutique_nom)} vous appellera au ${E(tel)} pour confirmer la livraison.</p>${d?`<a href="https://wa.me/${d}?text=${encodeURIComponent(msg)}" target="_blank" style="display:block;margin-top:18px;padding:16px;border-radius:10px;background:#25a244;color:#fff;font-weight:700;text-decoration:none">Prévenir la boutique sur WhatsApp</a><p class="mu">Touchez ce bouton pour que ${E(p.boutique_nom)} voie votre commande tout de suite.</p>`:""}</div>`}
 init();
 </script></body></html>
