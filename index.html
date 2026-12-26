@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>OrderFlow – Vendeur</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f2f5f2;--cd:#fff;--tx:#14201b;--mu:#617069;--ac:#1f5c4a;--on:#fff;--ln:#dde4df;--bad:#b3392f;--ok:#1b7a4c;--wr:#9a6410;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#111815;--cd:#1a231f;--tx:#e8eeea;--mu:#9aa8a1;--ac:#56b992;--on:#0c1411;--ln:#2a3731;--bad:#ef8b80;--ok:#6fd0a0;--wr:#e0b25e}}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:84px}
+.w{max-width:520px;margin:0 auto;padding:14px}h1{font-size:20px;margin:4px 0 2px}h2{font-size:15px;margin:18px 0 8px}
+.mu{color:var(--mu);font-size:13px}.c{background:var(--cd);border:1px solid var(--ln);border-radius:10px;padding:12px;margin:0 0 8px}
+.r{display:flex;justify-content:space-between;align-items:center;gap:8px}
+input,select{width:100%;box-sizing:border-box;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:10px;margin:0 0 8px}
+label{font-size:13px;color:var(--mu)}
+button,.b{font:inherit;font-weight:600;border:0;border-radius:8px;padding:10px 14px;background:var(--ac);color:var(--on);cursor:pointer;text-decoration:none;display:inline-block}
+.g{background:transparent;color:var(--ac);border:1px solid var(--ln)}.bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.s{font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;border:1px solid var(--ln);white-space:nowrap}
+.s-livree{color:var(--ok)}.s-refusee,.s-annulee{color:var(--bad)}.s-a_confirmer,.s-confirmee,.s-en_livraison{color:var(--wr)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--cd);border-top:1px solid var(--ln)}
+nav button{flex:1;background:none;color:var(--mu);border-radius:0;padding:14px 4px}nav button.on{color:var(--ac);box-shadow:inset 0 -3px var(--ac)}
+.big{font-size:38px;font-weight:800;letter-spacing:-1px;margin:2px 0}.k{display:grid;grid-template-columns:1fr 1fr;gap:8px}.k b{display:block;font-size:20px}
+#t{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:99px;font-size:13px;display:none;max-width:90%}
+</style></head><body>
+<div class="w" id="app"></div><nav id="nv"></nav><div id="t"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script>
+const sb=supabase.createClient("https://sdthhtvgtjxqpijkumde.supabase.co","sb_publishable_nSVZLab7jA7Aa05fARWibg_awce5nxn");
+const ST={a_confirmer:"À confirmer",confirmee:"Confirmée",en_livraison:"En livraison",livree:"Livrée",refusee:"Refusée",annulee:"Annulée"};
+const RS=["Client injoignable","A changé d’avis","Prix","Produit non conforme","Autre"];
+const MD=["Cash","MTN MoMo","Orange Money"];
+let U=null,B=null,P=[],O=[],tab="o",sel=null;
+const $=i=>document.getElementById(i);
+const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const F=n=>Math.round(n).toLocaleString("fr-FR")+" FCFA";
+const tot=o=>o.prix_unitaire*o.quantite+o.frais_client;
+const day=d=>new Date(d).toLocaleDateString("fr-CA");
+function toast(m){const t=$("t");t.textContent=m;t.style.display="block";setTimeout(()=>t.style.display="none",2600)}
+async function init(){const{data}=await sb.auth.getSession();U=data.session?data.session.user:null;if(U)await load();R()}
+async function load(){const b=await sb.from("boutiques").select("*").eq("owner",U.id).maybeSingle();B=b.data;
+if(B){const[p,o]=await Promise.all([sb.from("produits").select("*").eq("boutique_id",B.id).order("created_at",{ascending:false}),
+sb.from("commandes").select("*").eq("boutique_id",B.id).order("created_at",{ascending:false}).limit(300)]);P=p.data||[];O=o.data||[]}}
+async function auth(up){const e=$("em").value.trim(),p=$("pw").value;
+const r=up?await sb.auth.signUp({email:e,password:p}):await sb.auth.signInWithPassword({email:e,password:p});
+if(r.error)return toast(r.error.message);if(!r.data.session)return toast("Confirmez votre e-mail, puis connectez-vous");
+U=r.data.user;await load();R()}
+async function out(){await sb.auth.signOut();U=B=null;P=[];O=[];R()}
+async function mkShop(){const n=$("bn").value.trim();if(!n)return toast("Entrez le nom de la boutique");
+const r=await sb.from("boutiques").insert({owner:U.id,nom:n,ville:$("bv").value}).select().single();
+if(r.error)return toast(r.error.message);B=r.data;R()}
+async function addP(){const n=$("pn").value.trim(),p=+$("pp").value;if(!n||!p)return toast("Entrez un nom et un prix");
+const r=await sb.from("produits").insert({boutique_id:B.id,nom:n,prix:p,prix_achat:+$("pc").value||0,tailles:$("pt").value.trim()||null});
+if(r.error)return toast(r.error.message);await load();R();toast("Produit créé")}
+async function setFee(){const f=+$("fr").value||0;const r=await sb.from("boutiques").update({frais_livraison:f}).eq("id",B.id);
+if(r.error)return toast(r.error.message);B.frais_livraison=f;toast("Frais enregistrés")}
+function cp(id){const u=new URL("commande.html?p="+id,location.href).href;
+try{navigator.clipboard.writeText(u).then(()=>toast("Lien copié"),()=>prompt("Copiez ce lien",u))}catch(e){toast(u)}}
+async function setS(id,s){const o=O.find(x=>x.id==id);
+const u={statut:s,livreur_nom:$("lv"+id).value.trim(),cout_course:+$("lc"+id).value||0,motif_refus:s=="refusee"?$("rs").value:null};
+const r=await sb.from("commandes").update(u).eq("id",id);if(r.error)return toast("Erreur : "+r.error.message);
+Object.assign(o,u);R();toast(ST[s])}
+async function refresh(){await load();R();toast("Actualisé")}
+function stats(k){const g={};O.filter(o=>["livree","refusee"].includes(o.statut)&&o[k]).forEach(o=>{const x=g[o[k]]=g[o[k]]||{n:0,r:0};x.n++;if(o.statut=="refusee")x.r++});
+const e=Object.entries(g).sort((a,b)=>b[1].r/b[1].n-a[1].r/a[1].n);
+return e.length?e.map(([n,x])=>`<div class="r mu" style="padding:3px 0"><span>${E(n)}</span><span>${x.r} refusé(s) sur ${x.n} (${Math.round(100*x.r/x.n)} %)</span></div>`).join(""):'<p class="mu">Pas encore de livraison terminée.</p>'}
+function R(){
+let h="";$("nv").innerHTML="";
+if(!U){h=`<h1>OrderFlow</h1><p class="mu">Suivez vos commandes, vos livreurs et votre vrai bénéfice.</p><div class="c"><label>E-mail</label><input id="em" type="email" autocomplete="email"><label>Mot de passe (8 caractères minimum)</label><input id="pw" type="password" autocomplete="current-password"><div class="bar"><button onclick="auth(false)">Connexion</button><button class="g" onclick="auth(true)">Créer un compte</button></div></div>`}
+else if(!B){h=`<h1>Votre boutique</h1><div class="c"><label>Nom de la boutique</label><input id="bn" placeholder="Ex. Boutique Estelle"><label>Ville</label><select id="bv"><option>Douala</option><option>Yaoundé</option><option>Autre</option></select><button onclick="mkShop()">Continuer</button></div>`}
+else{
+$("nv").innerHTML=[["o","Commandes"],["p","Produits"],["r","Rapport du soir"]].map(([k,l])=>`<button class="${tab==k?"on":""}" onclick="tab='${k}';sel=null;R()">${l}</button>`).join("");
+if(tab=="o"){h=`<div class="r"><h1>Commandes</h1><button class="g" onclick="refresh()">Actualiser</button></div>`;
+if(!O.length)h+=`<div class="c">Aucune commande. Créez un produit, puis partagez son lien.</div>`;
+O.forEach(o=>{h+=`<div class="c" onclick="sel=sel=='${o.id}'?null:'${o.id}';R()"><div class="r"><b>${E(o.client_nom)}${o.quartier?" · "+E(o.quartier):""}</b><span class="s s-${o.statut}">${ST[o.statut]}</span></div>
+<div class="mu">${E(o.produit_nom)}${o.variante?" ("+E(o.variante)+")":""} × ${o.quantite} · ${F(tot(o))} · ${E(o.mode_paiement)}${o.motif_refus?" · "+E(o.motif_refus):""}</div>`;
+if(sel==o.id){const m=`Livraison : ${o.produit_nom} ×${o.quantite}\nClient : ${o.client_nom} ${o.client_tel}\nQuartier : ${o.quartier||""} ${o.precisions||""}\nMontant à encaisser : ${F(tot(o))} (${o.mode_paiement})`;
+h+=`<div onclick="event.stopPropagation()"><p class="mu">Client : <a href="tel:${E(o.client_tel)}">${E(o.client_tel)}</a>${o.precisions?" · "+E(o.precisions):""}</p>
+<div class="k"><div><label>Livreur</label><input id="lv${o.id}" value="${E(o.livreur_nom||"")}" placeholder="Nom"></div><div><label>Vous payez au livreur</label><input id="lc${o.id}" type="number" inputmode="numeric" value="${o.cout_course}"></div></div>
+<div class="bar">${["confirmee","en_livraison","livree"].filter(s=>s!=o.statut).map(s=>`<button class="g" onclick="setS('${o.id}','${s}')">${ST[s]}</button>`).join("")}
+<select id="rs" style="width:auto;margin:0">${RS.map(r=>`<option>${r}</option>`).join("")}</select><button class="g" onclick="setS('${o.id}','refusee')">Refusée</button>
+<a class="b" target="_blank" href="https://wa.me/?text=${encodeURIComponent(m)}">Envoyer sur WhatsApp</a></div></div>`}
+h+=`</div>`})}
+if(tab=="p"){h=`<div class="r"><h1>${E(B.nom)}</h1><button class="g" onclick="out()">Déconnexion</button></div>
+<div class="c"><label>Frais de livraison facturés au client (FCFA)</label><input id="fr" type="number" inputmode="numeric" value="${B.frais_livraison}"><button class="g" onclick="setFee()">Enregistrer</button></div>
+<h2>Nouveau produit</h2><div class="c"><label>Nom</label><input id="pn" placeholder="Ex. Robe wax"><div class="k"><div><label>Prix de vente</label><input id="pp" type="number" inputmode="numeric"></div><div><label>Prix d’achat (facultatif)</label><input id="pc" type="number" inputmode="numeric"></div></div>
+<label>Tailles (facultatif, séparées par des virgules)</label><input id="pt" placeholder="S,M,L,XL"><button onclick="addP()">Créer le produit</button></div>`;
+P.forEach(p=>{h+=`<div class="c r"><div><b>${E(p.nom)}</b><div class="mu">${F(p.prix)}${p.prix_achat?" · achat "+F(p.prix_achat):""}</div></div><button class="g" onclick="cp('${p.id}')">Copier le lien</button></div>`})}
+if(tab=="r"){const T=O.filter(o=>day(o.created_at)==day(new Date())),L=T.filter(o=>o.statut=="livree"),X=T.filter(o=>o.statut=="refusee");
+const rev=L.reduce((a,o)=>a+tot(o),0),cost=L.reduce((a,o)=>a+o.prix_achat*o.quantite,0),ship=[...L,...X].reduce((a,o)=>a+o.cout_course,0),pf=rev-cost-ship;
+h=`<h1>Rapport du soir</h1><p class="mu">${new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})}</p>
+<div class="c"><div class="mu">Bénéfice réel du jour</div><div class="big" style="color:${pf<0?"var(--bad)":"var(--ac)"}">${F(pf)}</div><div class="mu">Encaissé ${F(rev)} − achats ${F(cost)} − livraisons ${F(ship)}</div></div>
+<div class="k"><div class="c"><b>${T.length}</b>reçues</div><div class="c"><b>${T.filter(o=>["en_livraison","livree","refusee"].includes(o.statut)).length}</b>parties</div><div class="c"><b>${L.length}</b>livrées</div><div class="c"><b style="color:var(--bad)">${X.length}</b>refusées${L.length+X.length?" ("+Math.round(100*X.length/(L.length+X.length))+" %)":""}</div></div>
+<h2>Argent encaissé</h2><div class="c">${MD.map(m=>`<div class="r"><span>${m}</span><b>${F(L.filter(o=>o.mode_paiement==m).reduce((a,o)=>a+tot(o),0))}</b></div>`).join("")}</div>
+<h2>Refus par livreur</h2><div class="c">${stats("livreur_nom")}</div><h2>Refus par quartier</h2><div class="c">${stats("quartier")}</div>`}}
+$("app").innerHTML=h}
+init();
+</script></body></html>
