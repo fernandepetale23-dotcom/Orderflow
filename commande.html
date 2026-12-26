@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Commander</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f2f5f2;--cd:#fff;--tx:#14201b;--mu:#4f5d56;--ac:#1f5c4a;--on:#fff;--ln:#cfd8d2;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#111815;--cd:#1a231f;--tx:#e8eeea;--mu:#9aa8a1;--ac:#56b992;--on:#0c1411;--ln:#2a3731}}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--ac);color:var(--on);padding:14px 18px;font-weight:700;font-size:17px}
+.w{max-width:480px;margin:0 auto;padding:16px 18px 40px}h1{font-size:22px;margin:0 0 4px}
+.pr{font-size:20px;font-weight:700;color:var(--ac);margin:0 0 18px}
+label{display:block;font-size:13px;color:var(--mu);margin:0 0 6px}
+input,select{width:100%;box-sizing:border-box;height:46px;font:inherit;color:var(--tx);background:var(--cd);border:1px solid var(--ln);border-radius:8px;padding:0 12px;margin:0 0 14px}
+.t{display:flex;justify-content:space-between;margin:0 0 8px}
+.cd{background:var(--cd);border:1px solid var(--ln);border-radius:10px;padding:14px 14px 6px;margin:6px 0 18px}
+button{width:100%;height:52px;border:0;border-radius:10px;background:var(--ac);color:var(--on);font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6}.mu{color:var(--mu);font-size:13px}
+</style></head><body>
+<header id="sh">OrderFlow</header><div class="w" id="app"><p>Chargement…</p></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script>
+const sb=supabase.createClient("https://sdthhtvgtjxqpijkumde.supabase.co","sb_publishable_nSVZLab7jA7Aa05fARWibg_awce5nxn");
+const Q=["Bonapriso","Bonanjo","Akwa","Deido","Makepe","Bonamoussadi","Logpom","Kotto","Bali","New Bell","Bastos","Mvog-Ada"];
+const id=new URLSearchParams(location.search).get("p");
+const $=i=>document.getElementById(i);
+const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const F=n=>Math.round(n).toLocaleString("fr-FR")+" FCFA";
+let p=null;
+async function init(){
+if(!id){$("app").innerHTML="<p>Lien invalide.</p>";return}
+const r=await sb.rpc("produit_public",{p_id:id});
+if(r.error||!r.data||!r.data.length){$("app").innerHTML="<p>Ce produit n’est plus disponible.</p>";return}
+p=r.data[0];$("sh").textContent=p.boutique_nom;document.title=p.nom;
+const tl=p.tailles?p.tailles.split(",").map(s=>s.trim()).filter(Boolean):[];
+$("app").innerHTML=`<h1>${E(p.nom)}</h1><div class="pr">${F(p.prix)}</div>
+${tl.length?`<label for="v">Taille</label><select id="v">${tl.map(t=>`<option>${E(t)}</option>`).join("")}</select>`:""}
+<label for="n">Quantité</label><select id="qt" onchange="upd()">${[1,2,3,4,5].map(i=>`<option>${i}</option>`).join("")}</select>
+<h2 style="font-size:16px;margin:6px 0 12px">Vos informations</h2>
+<label for="nm">Votre nom</label><input id="nm" autocomplete="name">
+<label for="tel">Téléphone</label><input id="tel" inputmode="tel" autocomplete="tel" placeholder="6XX XXX XXX">
+<label for="q">Quartier</label><input id="q" list="ql" placeholder="Choisir ou taper"><datalist id="ql">${Q.map(x=>`<option>${x}</option>`).join("")}</datalist>
+<label for="a">Précisions pour le livreur</label><input id="a" placeholder="Ex. derrière la pharmacie">
+<div class="cd"><div class="t"><span id="l1"></span><span id="m1"></span></div><div class="t"><span>Livraison</span><span>${p.frais_livraison?F(p.frais_livraison):"Offerte"}</span></div>
+<div class="t" style="font-weight:700;font-size:17px;border-top:1px solid var(--ln);padding-top:10px"><span>Total</span><span id="tt"></span></div></div>
+<label for="pay">Vous payez à la livraison</label><select id="pay"><option>Cash</option><option>MTN MoMo</option><option>Orange Money</option></select>
+<p class="mu">Aucun paiement maintenant. Vous réglez au livreur à la réception.</p>
+<button id="go" onclick="send()">Commander</button>`;upd()}
+function upd(){const q=+$("qt").value;$("l1").textContent=p.nom+" × "+q;$("m1").textContent=F(p.prix*q);$("tt").textContent=F(p.prix*q+p.frais_livraison);$("go").textContent="Commander – "+F(p.prix*q+p.frais_livraison)}
+async function send(){const nm=$("nm").value.trim(),tel=$("tel").value.trim();
+if(nm.length<2||tel.replace(/\D/g,"").length<8)return alert("Entrez votre nom et votre numéro de téléphone.");
+$("go").disabled=true;$("go").textContent="Envoi…";
+const r=await sb.rpc("creer_commande",{p_produit:id,p_variante:$("v")?$("v").value:null,p_quantite:+$("qt").value,p_nom:nm,p_tel:tel,p_quartier:$("q").value.trim(),p_precisions:$("a").value.trim(),p_paiement:$("pay").value});
+if(r.error){$("go").disabled=false;upd();return alert("La commande n’a pas pu être envoyée. Vérifiez votre connexion et réessayez.")}
+$("app").innerHTML=`<div style="text-align:center;padding-top:20px"><svg width="72" height="72" viewBox="0 0 72 72"><circle cx="36" cy="36" r="34" fill="#1f5c4a"/><path d="M21 37l10 10 20-22" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<h1 style="margin-top:16px">Merci ${E(nm)} !</h1><p>Votre commande est envoyée. ${E(p.boutique_nom)} vous appellera au ${E(tel)} pour confirmer la livraison.</p></div>`}
+init();
+</script></body></html>
